@@ -118,6 +118,14 @@ const Bullet = struct {
             );
         }
     }
+    pub fn getRect(self: @This()) Rectangle {
+        return .{
+            .x = self.position_x,
+            .y = self.position_y,
+            .width = self.width,
+            .height = self.height,
+        };
+    }
 };
 
 const Invader = struct {
@@ -152,6 +160,14 @@ const Invader = struct {
         self.position_x += dx;
         self.position_y += dy;
     }
+    pub fn getRect(self: @This()) Rectangle {
+        return .{
+            .x = self.position_x,
+            .y = self.position_y,
+            .width = self.width,
+            .height = self.height,
+        };
+    }
 };
 
 pub fn main() void {
@@ -173,6 +189,7 @@ pub fn main() void {
     const invaderDropDistance = 20.0;
     var invader_direction: f32 = 1.0;
     var move_timer: i32 = 0;
+    var score: i32 = 0;
 
     rl.initWindow(screenWidth, screenHeight, "Zig Invaders");
     defer rl.closeWindow();
@@ -187,11 +204,6 @@ pub fn main() void {
         playerHeight,
     );
 
-    var bullets: [maxBullets]Bullet = undefined;
-    for (&bullets) |*bullet| {
-        bullet.* = Bullet.init(0, 0, bulletWidth, bulletHeight);
-    }
-
     var invaders: [invaderRows][invaderCols]Invader = undefined;
     for (&invaders, 0..) |*row, i| {
         for (row, 0..) |*invader, j| {
@@ -199,6 +211,11 @@ pub fn main() void {
             const y = invaderStartY + @as(f32, @floatFromInt(i)) * invaderSpacingY;
             invader.* = Invader.init(x, y, invaderWidth, invaderHeight);
         }
+    }
+
+    var bullets: [maxBullets]Bullet = undefined;
+    for (&bullets) |*bullet| {
+        bullet.* = Bullet.init(0, 0, bulletWidth, bulletHeight);
     }
 
     rl.setTargetFPS(60);
@@ -222,6 +239,23 @@ pub fn main() void {
 
         for (&bullets) |*bullet| {
             bullet.update();
+        }
+
+        for (&bullets) |*bullet| {
+            if (bullet.active) {
+                for (&invaders) |*row| {
+                    for (row) |*invader| {
+                        if (invader.active) {
+                            if (bullet.getRect().intersects(invader.getRect())) {
+                                bullet.active = false;
+                                invader.active = false;
+                                score += 10;
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         move_timer += 1;
@@ -266,6 +300,9 @@ pub fn main() void {
                 invader.draw();
             }
         }
-        rl.drawText("Zig Invaders", 300, 250, 40, rl.Color.green);
+
+        const score_text = rl.textFormat("Score: %d", .{score});
+        rl.drawText(score_text, 20, screenHeight - 20, 20, rl.Color.white);
+        rl.drawText("Zig Invaders - SPACE to shoot, ESC to quit", 20, 20, 20, rl.Color.green);
     }
 }
