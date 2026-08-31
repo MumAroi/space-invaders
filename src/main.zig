@@ -220,6 +220,39 @@ const EnemyBullet = struct {
     }
 };
 
+const Shield = struct {
+    position_x: f32,
+    position_y: f32,
+    width: f32,
+    height: f32,
+    health: i32,
+
+    pub fn init(position_x: f32, position_y: f32, width: f32, height: f32) @This() {
+        return .{
+            .position_x = position_x,
+            .position_y = position_y,
+            .width = width,
+            .height = height,
+            .health = 10,
+        };
+    }
+
+    pub fn getRect(self: @This()) Rectangle {
+        return .{
+            .x = self.position_x,
+            .y = self.position_y,
+            .width = self.width,
+            .height = self.height,
+        };
+    }
+    pub fn draw(self: @This()) void {
+        if (self.health > 0) {
+            const alpha = @as(u8, @intCast(@min(255, self.health * 255)));
+            rl.drawRectangle(@intFromFloat(self.position_x), @intFromFloat(self.position_y), @intFromFloat(self.width), @intFromFloat(self.height), rl.Color{ .r = 0, .g = 255, .b = 255, .a = alpha });
+        }
+    }
+};
+
 pub fn main() void {
     const screenWidth = 800;
     const screenHeight = 600;
@@ -240,6 +273,12 @@ pub fn main() void {
     const maxEnemyBullets = 20;
     const enemyShootDelay = 60;
     const enemyShootChance = 5;
+    const shieldCount = 4;
+    const shieldWidth = 80.0;
+    const shieldHeight = 60;
+    const shieldStartX = 150.0;
+    const shieldY = 450.0;
+    const shieldSpacing = 150.0;
     var game_over: bool = false;
     var invader_direction: f32 = 1.0;
     var move_timer: i32 = 0;
@@ -258,6 +297,17 @@ pub fn main() void {
         playerWidth,
         playerHeight,
     );
+
+    var shields: [shieldCount]Shield = undefined;
+    for (&shields, 0..) |*shield, i| {
+        const x = shieldStartX + @as(f32, @floatFromInt(i)) * shieldSpacing;
+        shield.* = Shield.init(
+            x,
+            shieldY,
+            shieldWidth,
+            shieldHeight,
+        );
+    }
 
     var invaders: [invaderRows][invaderCols]Invader = undefined;
     for (&invaders, 0..) |*row, i| {
@@ -327,6 +377,15 @@ pub fn main() void {
                         }
                     }
                 }
+                for (&shields) |*shield| {
+                    if (shield.health > 0) {
+                        if (bullet.getRect().intersects(shield.getRect())) {
+                            bullet.active = false;
+                            shield.health -= 1;
+                            break;
+                        }
+                    }
+                }
             }
         }
 
@@ -336,6 +395,15 @@ pub fn main() void {
                 if (bullet.getRect().intersects(player.getRect())) {
                     bullet.active = false;
                     game_over = true;
+                }
+                for (&shields) |*shield| {
+                    if (shield.health > 0) {
+                        if (bullet.getRect().intersects(shield.getRect())) {
+                            bullet.active = false;
+                            shield.health -= 1;
+                            break;
+                        }
+                    }
                 }
             }
         }
@@ -389,6 +457,10 @@ pub fn main() void {
                     }
                 }
             }
+        }
+
+        for (&shields) |*shield| {
+            shield.draw();
         }
 
         player.draw();
